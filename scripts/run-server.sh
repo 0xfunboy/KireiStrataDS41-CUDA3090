@@ -40,3 +40,4 @@ exec taskset -c 0-11 "$VENV_PYTHON" "$SERVER_SCRIPT" \
   --config "$CONFIG_PATH" \
   --host "$HOST" \
   --port "$PORT"
+

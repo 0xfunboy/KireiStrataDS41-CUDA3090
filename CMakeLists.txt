@@ -31,3 +31,4 @@ target_compile_definitions(kirei_cuda_sm86 PUBLIC
 )
 
 message(STATUS "Configured KireiStrataDS41 for NVIDIA RTX 3090 (sm_86 Ampere)")
+

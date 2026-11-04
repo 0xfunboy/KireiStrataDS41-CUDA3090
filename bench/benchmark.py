@@ -38,6 +38,7 @@ def benchmark_endpoint(base_url: str, prompt: str, max_tokens: int = 128) -> dic
     first_token_time = None
     output_tokens = 0
     full_text = []
+    server_tok_per_sec = None
 
     try:
         with urllib.request.urlopen(req, timeout=300) as resp:
@@ -50,13 +51,20 @@ def benchmark_endpoint(base_url: str, prompt: str, max_tokens: int = 128) -> dic
                     break
                 try:
                     chunk = json.loads(data_part)
-                    delta = chunk["choices"][0].get("delta", {})
-                    content = delta.get("content") or ""
+                    delta = chunk.get("choices", [{}])[0].get("delta", {})
+                    content = delta.get("content") or delta.get("reasoning_content") or ""
                     if content:
                         if first_token_time is None:
                             first_token_time = time.perf_counter()
                         output_tokens += 1
                         full_text.append(content)
+                    if "timings" in chunk and chunk["timings"].get("predicted_per_second"):
+                        server_tok_per_sec = chunk["timings"]["predicted_per_second"]
+                        server_tokens = chunk["timings"].get("predicted_n", 0)
+                        if server_tokens > 0:
+                            output_tokens = server_tokens
+                    elif "usage" in chunk and chunk["usage"].get("completion_tokens"):
+                        output_tokens = chunk["usage"]["completion_tokens"]
                 except Exception:
                     continue
     except Exception as e:
@@ -66,7 +74,7 @@ def benchmark_endpoint(base_url: str, prompt: str, max_tokens: int = 128) -> dic
     total_time = t_end - t0
     ttft_s = (first_token_time - t0) if first_token_time else total_time
     decode_time = (t_end - first_token_time) if first_token_time else total_time
-    tok_per_sec = output_tokens / decode_time if decode_time > 0 else 0.0
+    tok_per_sec = server_tok_per_sec if server_tok_per_sec is not None else (output_tokens / decode_time if decode_time > 0 else 0.0)
 
     return {
         "ok": True,
@@ -112,3 +120,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

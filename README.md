@@ -162,3 +162,4 @@ journalctl --user -u kirei-strata-cuda3090.service -f
 
 Licensed under the **0xfunboy Non-Commercial Research & Development License**.
 Third-party component notices: KireiStudios HIP Engine (hyukudan), Strata (MIT), and DeepSeek V4.1 weights (DeepSeek AI).
+

@@ -43,9 +43,6 @@
   "gpu": 0,
   "gpus_asked": true,
   "allowed_hosts": [
-    "localhost",
-    "127.0.0.1",
-    "192.168.178.*",
     "*"
   ]
 }

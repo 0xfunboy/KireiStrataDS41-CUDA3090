@@ -1,0 +1,14 @@
+# Build and temp
+build/
+bin/
+*.o
+*.a
+*.so
+*.log
+*.tmp
+__pycache__/
+*.pyc
+.venv/
+ds4-slots/
+.vscode/
+.idea/

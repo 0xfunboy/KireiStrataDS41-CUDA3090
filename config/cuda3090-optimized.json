@@ -1,0 +1,51 @@
+{
+  "exe": "/home/funboy/strata-repo/engine-dsv41/0.1.56-linux-x86_64-cuda-cuda13/strata-dsv41",
+  "args": [
+    "--pack",
+    "/home/funboy/Strata-data/packs/deepseek-v4.1-flash-ist-das-2.00bpw",
+    "--max-context",
+    "32768",
+    "--eos",
+    "1",
+    "--vision",
+    "off",
+    "--dspark",
+    "on",
+    "--dspark-conf",
+    "0.65",
+    "--dspark-block",
+    "3",
+    "--cpu-threads",
+    "6",
+    "--experts",
+    "5",
+    "--reserve-mib",
+    "400"
+  ],
+  "env": {
+    "DS4_STREAM": "1",
+    "DS4_STREAM_WIN": "1",
+    "DS4_LAND": "1",
+    "DS4_STREAM_FORCE": "1",
+    "OMP_NUM_THREADS": "6",
+    "CUDA_VISIBLE_DEVICES": "0"
+  },
+  "cwd": "/home/funboy/KireiStrataDS41-CUDA3090",
+  "tokenizer": "/home/funboy/Strata-data/packs/deepseek-v4.1-flash-ist-das-2.00bpw/tokenizer",
+  "model_name": "deepseek-v4.1-flash",
+  "arch": "deepseek41",
+  "log": "/home/funboy/KireiStrataDS41-CUDA3090/kirei-strata-cuda3090.log",
+  "lib_dirs": [
+    "/home/funboy/strata-repo/engine-dsv41/0.1.56-linux-x86_64-cuda-cuda13"
+  ],
+  "port": 8085,
+  "engine_ready_s": 3600,
+  "gpu": 0,
+  "gpus_asked": true,
+  "allowed_hosts": [
+    "localhost",
+    "127.0.0.1",
+    "192.168.178.*",
+    "*"
+  ]
+}

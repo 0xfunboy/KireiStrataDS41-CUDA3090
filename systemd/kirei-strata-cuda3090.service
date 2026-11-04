@@ -1,0 +1,16 @@
+[Unit]
+Description=KireiStrataDS41 CUDA3090 - High-Throughput DeepSeek V4.1 MoE Server
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/funboy/KireiStrataDS41-CUDA3090
+ExecStart=/home/funboy/KireiStrataDS41-CUDA3090/scripts/run-server.sh 8085 0.0.0.0
+Restart=always
+RestartSec=5s
+Environment=PYTHONUNBUFFERED=1
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

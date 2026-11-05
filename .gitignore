@@ -1,9 +1,15 @@
-# Build and temp
+# Build and binaries
 build/
 bin/
 *.o
 *.a
 *.so
+*.dylib
+*.dll
+*.exe
+*.pdb
+
+# Logs & cache
 *.log
 *.tmp
 __pycache__/
@@ -13,3 +19,8 @@ ds4-slots/
 .vscode/
 .idea/
 
+# Large model data & weights
+models/
+packs/
+*.gguf
+*.bin

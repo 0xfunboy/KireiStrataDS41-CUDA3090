@@ -5,9 +5,14 @@ set -Eeuo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(dirname "$SCRIPT_DIR")"
 
-ENGINE_BIN="/home/funboy/strata-repo/engine-dsv41/0.1.56-linux-x86_64-cuda-cuda13/strata-dsv41"
-PACK_DIR="/home/funboy/Strata-data/packs/deepseek-v4.1-flash-ist-das-2.00bpw"
-LIB_DIR="/home/funboy/strata-repo/engine-dsv41/0.1.56-linux-x86_64-cuda-cuda13"
+ENGINE_BIN="$ROOT_DIR/bin/kireistrata-dsv41"
+PACK_DIR="${PACK_PATH:-/home/funboy/Strata-data/packs/deepseek-v4.1-flash-ist-das-2.00bpw}"
+
+if [[ ! -x "$ENGINE_BIN" ]]; then
+    echo "❌ Engine binary not found at $ENGINE_BIN"
+    echo "👉 Run bash $SCRIPT_DIR/build.sh first."
+    exit 1
+fi
 
 TOKENS="${1:-32}"
 EXPERTS="${2:-5}"
@@ -18,11 +23,10 @@ export DS4_LAND=1
 export DS4_STREAM_FORCE=1
 export OMP_NUM_THREADS=6
 export CUDA_VISIBLE_DEVICES=0
-export LD_LIBRARY_PATH="$LIB_DIR:${LD_LIBRARY_PATH:-}"
 
 echo ">>> Running KireiStrataDS41 Benchmark ($TOKENS tokens, $EXPERTS experts/token)..."
 
-taskset -c 0-11 "$ENGINE_BIN" \
+exec taskset -c 0-11 "$ENGINE_BIN" \
   --pack "$PACK_DIR" \
   --ids 1,2,3,4 \
   --n "$TOKENS" \
@@ -32,4 +36,3 @@ taskset -c 0-11 "$ENGINE_BIN" \
   --dspark-block 3 \
   --cpu-threads 6 \
   --experts "$EXPERTS"
-

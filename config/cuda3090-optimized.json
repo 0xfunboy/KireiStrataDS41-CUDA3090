@@ -1,5 +1,5 @@
 {
-  "exe": "/home/funboy/strata-repo/engine-dsv41/0.1.56-linux-x86_64-cuda-cuda13/strata-dsv41",
+  "exe": "/home/funboy/KireiStrataDS41-CUDA3090/bin/kireistrata-dsv41",
   "args": [
     "--pack",
     "/home/funboy/Strata-data/packs/deepseek-v4.1-flash-ist-das-2.00bpw",
@@ -35,9 +35,7 @@
   "model_name": "deepseek-v4.1-flash",
   "arch": "deepseek41",
   "log": "/home/funboy/KireiStrataDS41-CUDA3090/kirei-strata-cuda3090.log",
-  "lib_dirs": [
-    "/home/funboy/strata-repo/engine-dsv41/0.1.56-linux-x86_64-cuda-cuda13"
-  ],
+  "lib_dirs": [],
   "port": 8085,
   "engine_ready_s": 3600,
   "gpu": 0,

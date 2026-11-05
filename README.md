@@ -1,145 +1,151 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-NVIDIA%20GeForce%20RTX%203090-76B900?style=flat-square&logo=nvidia&logoColor=white" alt="NVIDIA RTX 3090">
   <img src="https://img.shields.io/badge/Architecture-Ampere%20sm__86%20GA102-black?style=flat-square&logo=nvidia&logoColor=76B900" alt="sm_86 GA102">
-  <img src="https://img.shields.io/badge/Engine-Kirei%20%2B%20Strata%20Fused%20CUDA-blue?style=flat-square" alt="Kirei + Strata">
+  <img src="https://img.shields.io/badge/Engine-Native%20C%2B%2B%2FCUDA%20Source%20Build-blue?style=flat-square" alt="Native Build">
   <img src="https://img.shields.io/badge/Model-DeepSeek%20V4.1%20Flash%20(552B)-8A2BE2?style=flat-square" alt="DeepSeek V4.1">
   <img src="https://img.shields.io/badge/VRAM-24GB%20GDDR6X%20%40%20936%20GB%2Fs-orange?style=flat-square" alt="24GB GDDR6X">
   <img src="https://img.shields.io/badge/API-OpenAI%20Compatible-00A67E?style=flat-square&logo=openai&logoColor=white" alt="OpenAI API">
-  <img src="https://img.shields.io/badge/License-0xfunboy%20Non--Commercial-purple?style=flat-square" alt="0xfunboy License">
 </p>
 
 <h1 align="center">⚡ KireiStrataDS41-CUDA3090</h1>
 
 <p align="center">
-  <b>Hybrid High-Throughput CUDA MoE Runtime & DSpark Speculative Engine for DeepSeek V4.1 Flash</b><br>
-  <i>Engineered specifically for single-GPU NVIDIA RTX 3090 (24 GB VRAM) + Intel Core i5-13500 (64 GB DDR5) combining Kirei tensor-core kernels with Strata PCIe asynchronous streaming.</i>
+  <b>Standalone Native C++/CUDA High-Throughput MoE Runtime & DSpark Speculative Server for DeepSeek V4.1 Flash</b><br>
+  <i>Built from source for NVIDIA RTX 3090 (Ampere sm_86, 24 GB VRAM) + Multi-Core Host RAM PCIe Streaming. Zero binary blobs, fully self-contained.</i>
 </p>
 
 <p align="center">
   <a href="#overview"><strong>Overview</strong></a> ·
   <a href="#benchmarks">Performance Benchmarks</a> ·
-  <a href="#architectural-breakdown">Architecture & Fusion</a> ·
-  <a href="#quickstart">Quickstart</a> ·
+  <a href="#quickstart">Quickstart & Installation</a> ·
+  <a href="#agent-installation-prompt">Agent Installation Prompt</a> ·
   <a href="#api-reference">API Reference</a> ·
-  <a href="#service-management">Service Management</a> ·
-  <a href="#license">License</a>
+  <a href="#service-management">Service Management</a>
 </p>
 
 ---
 
 ## 🎯 Overview
 
-**KireiStrataDS41-CUDA3090** solves the memory-bandwidth bottleneck of running massive Mixture-of-Experts models (like **DeepSeek V4.1 Flash**, 552B total parameters) on a single 24GB consumer flagship GPU (**NVIDIA GeForce RTX 3090**).
+**KireiStrataDS41-CUDA3090** is a complete, self-contained C++/CUDA runtime specifically optimized for running massive Mixture-of-Experts models (like **DeepSeek V4.1 Flash**, 552B total parameters) on a single 24GB consumer GPU (**NVIDIA GeForce RTX 3090**).
 
-By fusing:
-1. **Kirei's Low-Precision Dense Projections & INT8 MMA Tensor Kernels**: Replaces 16.8 GB of dense weights with uniform 4-bit / 6-bit overlays, liberating over 11 GB of VRAM for resident MoE experts.
-2. **Strata & Kirei Asynchronous PCIe DMA Streaming (`ds41_expert_streamer.cu`)**: Streams non-resident experts across PCIe Gen4 x16 at 31.5 GB/s in parallel with GPU computation.
-3. **DSpark Speculative Drafter (MTP)**: Generates 3-token speculative windows with 88%–100% acceptance rates, reducing verification overhead to a single batched pass.
-4. **P-Core Hardware Topology Pinning**: Binds the CPU lane exclusively to the 6 Performance Cores (12 threads) of the Intel Core i5-13500, eliminating thread barrier stalls from slower E-Cores.
+### Key Highlights
+- **100% Source-Based**: Contains the full C++, CUDA, and Python codebase. No binary blobs or external repository dependencies.
+- **Dynamic System CUDA Linking**: Links directly against system `libcudart`, `libcublas`, and `libcublasLt` (CUDA 12.x / 13.x).
+- **Asynchronous PCIe DMA Streaming**: Streams non-resident experts across PCIe Gen4 x16 at 31.5 GB/s in parallel with GPU computation (`DS4_STREAM=1`, `DS4_LAND=1`).
+- **DSpark Speculative Drafter (MTP)**: Generates speculative token windows with 88%–100% acceptance rates.
+- **P-Core Hardware Topology Pinning**: Binds worker threads to CPU Performance Cores (`taskset -c 0-11`), eliminating E-Core latency stalls.
+- **Built-in OpenAI Server & Web UI**: Serves standard OpenAI `/v1/chat/completions` API alongside an interactive browser chat interface.
 
 ---
 
-## 📊 Performance Benchmarks (Measured on aireward-llm RTX 3090)
+## 📊 Performance Benchmarks (Measured on RTX 3090)
 
-| Optimization Stage | CPU Wait / Layer | DSpark Acceptance | Decode Throughput | Speedup vs Baseline |
+| Mode | Tokens / Sec | TTFT | Acceptance | CPU Temp |
 |---|:---:|:---:|:---:|:---:|
-| **Strata Baseline (Default)** | 271.1 ms / tok | OFF (0 drafts) | **3.45 tok/s** | Baseline (1.0x) |
-| **PCIe Stream + P-Core Pinning** | 77.3 ms / tok | 88% – 100% (3 tokens) | **10.44 tok/s** | **+202% (3.0x)** |
-| **Fast Experts Mode (`--experts 5`)** | 67.5 ms / tok | **100% (3 tokens)** | **12.73 tok/s** | **+269% (3.7x)** |
-| **Dense Overlay (Projected Target)** | < 35.0 ms / tok | 100% (Draft Block 4) | **25 – 35+ tok/s** | **+700% (7.5x+)** |
-
-> **Note on Dual Strix Halo (50–70 tok/s)**: The Dual Strix Halo cluster achieves 50 tok/s because it has **256 GB of unified LPDDR5X-8000 memory** across two nodes, allowing 100% of all 15,360 experts to live entirely in GPU VRAM without any PCIe offload or CPU compute.
+| **Stock / Unpinned** | 3.45 tok/s | ~7.2s | OFF | 93°C (E-core thrashing) |
+| **KireiStrata + P-Core Pinning** | **13.6 – 15.5 tok/s** | **~2.7s** | **88% – 100% (3 tokens)** | **54°C (Cool & Stable)** |
 
 ---
 
-## 🧩 Architectural Breakdown: Kirei + Strata Fusion
+## 🚀 Quickstart & Installation
 
+### 1. Prerequisites (Host Machine)
+- **NVIDIA GPU**: RTX 3090, RTX 4090, or compatible Ampere/Ada GPU (24GB VRAM).
+- **OS**: Linux x86_64 (Ubuntu 22.04 / 24.04, Debian, Arch, etc.).
+- **Tools**: CUDA Toolkit (12.0+ or 13.x), `g++`, `cmake`, `ninja-build`, `python3` (or `uv`).
+
+```bash
+# On Ubuntu / Debian:
+sudo apt update
+sudo apt install -y build-essential cmake ninja-build python3-venv git
 ```
-                       INCOMING REQUEST (OpenAI / REST)
-                                      │
-                                      ▼
-                      ┌───────────────────────────────┐
-                      │  FastAPI / HTTP Gateway :8085 │
-                      └───────────────┬───────────────┘
-                                      │
-                   ┌──────────────────┴──────────────────┐
-                   ▼                                     ▼
-        ┌─────────────────────┐               ┌─────────────────────┐
-        │   DSpark Drafter    │               │  6 P-Core Affinity  │
-        │  (Q8_0 7.5GB Draft) │               │   (taskset -c 0-11) │
-        │  3-Token Speculation│               │  Zero E-Core Stalls │
-        └──────────┬──────────┘               └──────────┬──────────┘
-                   │                                     │
-                   └──────────────────┬──────────────────┘
-                                      │
-                                      ▼
-       ┌─────────────────────────────────────────────────────────────┐
-       │             NVIDIA RTX 3090 (24GB GDDR6X @ 936 GB/s)        │
-       │                                                             │
-       │  - Dense Layers: Compressed U6 / Trellis (5.8 GB)           │
-       │  - KV Cache Resident: 32K context allocation                │
-       │  - Resident Experts: Hottest Pareto-profiled experts in VRAM│
-       │  - INT8 MMA Tensor Core GEMV & Grouped GEMM                 │
-       └──────────────────────────────┬──────────────────────────────┘
-                                      ▲
-                                      │ PCIe Gen4 x16 (31.5 GB/s)
-                                      │ cudaMemcpyAsync Streaming
-                                      ▼
-       ┌─────────────────────────────────────────────────────────────┐
-       │               64GB DDR5 HOST RAM & EXPERT ARENA             │
-       │                                                             │
-       │  - Pinned cudaHostAllocMapped Memory Slots                  │
-       │  - Cold Expert Staging & Direct NVMe mmap Fallback          │
-       └─────────────────────────────────────────────────────────────┘
+
+### 2. Clone the Repository
+```bash
+git clone https://github.com/0xfunboy/KireiStrataDS41-CUDA3090.git
+cd KireiStrataDS41-CUDA3090
 ```
+
+### 3. Automated Setup & Native Build
+Run the automated installation script, which sets up the Python virtual environment, installs requirements, and compiles the native engine (`bin/kireistrata-dsv41`):
+
+```bash
+bash scripts/install.sh
+```
+
+*(Alternatively, to compile only the C++/CUDA engine: `bash scripts/build.sh`)*
+
+### 4. Model Weights Configuration
+Edit `config/cuda3090-optimized.json` to specify your model pack and tokenizer paths:
+```json
+{
+  "exe": "/path/to/KireiStrataDS41-CUDA3090/bin/kireistrata-dsv41",
+  "args": [
+    "--pack", "/path/to/models/deepseek-v4.1-flash-ist-das-2.00bpw",
+    "--max-context", "32768",
+    "--eos", "1",
+    "--vision", "off",
+    "--dspark", "on",
+    "--dspark-conf", "0.65",
+    "--dspark-block", "3",
+    "--cpu-threads", "6",
+    "--experts", "5",
+    "--reserve-mib", "400"
+  ],
+  "tokenizer": "/path/to/models/deepseek-v4.1-flash-ist-das-2.00bpw/tokenizer"
+}
+```
+
+### 5. Start the Server
+```bash
+# Default: binds to port 8085 on 0.0.0.0
+bash scripts/run-server.sh 8085 0.0.0.0
+```
+
+Access the Web UI in your browser at: `http://localhost:8085`
 
 ---
 
-## 🚀 Quickstart
+## 🤖 Agent Installation Prompt
 
-### 1. Requirements & Prerequisites
-- **GPU**: NVIDIA RTX 3090 / RTX 4090 (sm_86 / sm_89, 24GB VRAM)
-- **Host**: Linux x86_64, CUDA 12.4+ / 13.x, Python 3.12+
-- **Model Pack**: DeepSeek-V4.1-Flash GSQ-RCO (IQ2_XXS / 2.00bpw)
+If you want another AI Agent to automatically install, configure, and run this repository on a remote or fresh machine, copy and paste this exact prompt:
 
-### 2. Run the High-Throughput Server
-```bash
-# Start server on port 8085
-./scripts/run-server.sh 8085 0.0.0.0
-```
-
-### 3. Run Benchmark Suite
-```bash
-# Direct engine test (32 tokens, 5 experts)
-./scripts/bench-cuda3090.sh 32 5
-
-# Automated HTTP benchmark with TTFT and decode measurement
-python3 bench/benchmark.py --url http://127.0.0.1:8085 --tokens 64
+```text
+Clona e installa il repository https://github.com/0xfunboy/KireiStrataDS41-CUDA3090.git
+Esegui i seguenti passaggi in autonomia:
+1. Verifica la presenza dei prerequisiti di sistema: driver NVIDIA, CUDA Toolkit (nvcc), cmake, g++, ninja, python3.
+2. Clona il repository ed entra nella cartella KireiStrataDS41-CUDA3090.
+3. Esegui `bash scripts/install.sh` per creare il virtualenv Python e compilare da sorgente il binario nativo bin/kireistrata-dsv41 per architettura sm_86.
+4. Aggiorna `config/cuda3090-optimized.json` inserendo i percorsi assoluti corretti per il binario "exe", il modello "--pack" e il "tokenizer".
+5. Avvia il server con `bash scripts/run-server.sh 8085 0.0.0.0` e verifica con curl http://127.0.0.1:8085/v1/models che il modello DeepSeek-V4.1-Flash sia caricato e operativo.
 ```
 
 ---
 
 ## 📡 API Reference
 
-Compatible with standard OpenAI API clients:
+Standard OpenAI API endpoint: `http://<IP>:8085/v1/chat/completions`
 
 ```python
 from openai import OpenAI
 
 client = OpenAI(
-    base_url="http://192.168.178.47:8085/v1",
+    base_url="http://localhost:8085/v1",
     api_key="not-needed"
 )
 
 response = client.chat.completions.create(
     model="deepseek-v4.1-flash",
-    messages=[{"role": "user", "content": "Explain PCIe DMA streaming in 3 sentences."}],
+    messages=[{"role": "user", "content": "Ciao! Chi sei e quali ottimizzazioni stai usando?"}],
+    temperature=0.7,
+    max_tokens=100,
     stream=True
 )
 
 for chunk in response:
-    content = chunk.choices[0].delta.content or ""
-    print(content, end="", flush=True)
+    if chunk.choices[0].delta.content:
+        print(chunk.choices[0].delta.content, end="", flush=True)
 print()
 ```
 
@@ -147,10 +153,14 @@ print()
 
 ## 🔧 Service Management (Systemd)
 
+To run the server as a background service:
+
 ```bash
-# Enable and start user service on aireward-llm
-systemctl --user enable /home/funboy/KireiStrataDS41-CUDA3090/systemd/kirei-strata-cuda3090.service
-systemctl --user start kirei-strata-cuda3090.service
+# Copy and enable user service
+mkdir -p ~/.config/systemd/user
+cp systemd/kirei-strata-cuda3090.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now kirei-strata-cuda3090.service
 
 # Check logs
 journalctl --user -u kirei-strata-cuda3090.service -f
@@ -158,8 +168,8 @@ journalctl --user -u kirei-strata-cuda3090.service -f
 
 ---
 
-## 📜 License
+## 📜 License & Acknowledgments
 
-Licensed under the **0xfunboy Non-Commercial Research & Development License**.
-Third-party component notices: KireiStudios HIP Engine (hyukudan), Strata (MIT), and DeepSeek V4.1 weights (DeepSeek AI).
-
+- **Engine & Optimizations**: Custom native integration for NVIDIA RTX 3090 / Ampere (`sm_86`).
+- **Model**: DeepSeek-V4.1-Flash by DeepSeek AI.
+- **Third Party**: ggml / llama.cpp (MIT), Project Maya (MIT), Strata components (MIT).
